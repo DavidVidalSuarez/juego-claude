@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#060a1c">
+  <meta name="description" content="El Último Faro: un juego de supervivencia por oleadas. Eres la farera de una isla y debes aguantar hasta el amanecer.">
+  <title>El Último Faro</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%23060a1c'/%3E%3Cpath d='M32 14 L60 4 L60 24 Z' fill='%23ffd76a' opacity='.7'/%3E%3Cpath d='M24 58 L27 22 L37 22 L40 58 Z' fill='%23f2f0ea'/%3E%3Crect x='25' y='32' width='14' height='6' fill='%23b8323a'/%3E%3Crect x='25' y='46' width='14' height='6' fill='%23b8323a'/%3E%3Crect x='26' y='12' width='12' height='9' fill='%23ffd76a'/%3E%3Cpath d='M24 12 Q32 2 40 12 Z' fill='%23b8323a'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="css/estilo.css">
+</head>
+<body>
+  <canvas id="lienzo" aria-label="Juego El Último Faro"></canvas>
+
+  <!-- Botones durante la partida -->
+  <div id="botones-juego">
+    <button id="btn-pausa" class="btn-icono oculto" aria-label="Pausa" title="Pausa (P o Esc)">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/></svg>
+    </button>
+    <button id="btn-sonido" class="btn-icono" aria-label="Silenciar" title="Sonido (M)">
+      <svg class="ico-on" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+      <svg class="ico-off" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M16 9l6 6M22 9l-6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+    </button>
+  </div>
+
+  <!-- Pantalla de inicio -->
+  <section id="pantalla-inicio" class="pantalla visible">
+    <div class="caja caja-inicio">
+      <p class="antetitulo">Una noche más en la isla</p>
+      <h1>El Último Faro</h1>
+      <p class="historia">Cada noche, las criaturas del abismo salen del mar para apagar el último faro de la costa. Eres <strong>Nela, la farera</strong>: mantén la luz encendida y aguanta hasta el amanecer.</p>
+      <ul class="instrucciones">
+        <li class="solo-teclado"><span class="tecla">WASD</span> o <span class="tecla">flechas</span> para moverte (en el móvil, arrastra el dedo).</li>
+        <li class="solo-tactil"><strong>Arrastra el dedo</strong> por la pantalla para moverte.</li>
+        <li>Atacas <strong>tú sola</strong>, sin pulsar nada. Tú solo esquiva.</li>
+        <li>Recoge los <strong>cristales de marea</strong> para subir de nivel y elegir una mejora.</li>
+        <li>Las <strong>medusas apagaluces</strong> van a por el faro. Si se apaga, se acabó.</li>
+        <li>A los <strong>5 minutos</strong> emerge el Devorador de Luz. Derrótalo para ver amanecer.</li>
+        <li class="solo-teclado"><span class="tecla">P</span> o <span class="tecla">Esc</span> pausa · <span class="tecla">M</span> silencia</li>
+      </ul>
+      <button id="btn-jugar" class="btn-principal">Encender el faro</button>
+      <p class="record">Récord: <strong id="record-inicio">—</strong></p>
+    </div>
+  </section>
+
+  <!-- Pausa -->
+  <section id="pantalla-pausa" class="pantalla">
+    <div class="caja">
+      <h2>Pausa</h2>
+      <p class="sub">El mar espera. Tómate tu tiempo.</p>
+      <div id="equipo" class="equipo"></div>
+      <button id="btn-continuar" class="btn-principal">Continuar</button>
+      <button id="btn-salir" class="btn-secundario">Abandonar la noche</button>
+    </div>
+  </section>
+
+  <!-- Subida de nivel -->
+  <section id="pantalla-mejora" class="pantalla">
+    <div class="caja caja-mejora">
+      <h2 id="titulo-mejora">¡Nivel 2!</h2>
+      <p class="sub">Elige una mejora</p>
+      <div id="cartas" class="cartas"></div>
+    </div>
+  </section>
+
+  <!-- Final -->
+  <section id="pantalla-final" class="pantalla">
+    <div class="caja">
+      <p class="antetitulo" id="antetitulo-final">Fin de la noche</p>
+      <h2 id="titulo-final">El faro se ha apagado</h2>
+      <p class="sub" id="texto-final"></p>
+      <div class="estadisticas">
+        <div><span>Tiempo aguantado</span><strong id="final-tiempo">0:00</strong></div>
+        <div><span>Récord</span><strong id="final-record">0:00</strong></div>
+        <div><span>Nivel</span><strong id="final-nivel">1</strong></div>
+        <div><span>Criaturas derrotadas</span><strong id="final-muertes">0</strong></div>
+      </div>
+      <p id="nuevo-record" class="nuevo-record oculto">¡Nuevo récord!</p>
+      <button id="btn-otra" class="btn-principal">Otra noche</button>
+      <button id="btn-inicio" class="btn-secundario">Volver al inicio</button>
+    </div>
+  </section>
+
+  <script src="js/datos.js"></script>
+  <script src="js/audio.js"></script>
+  <script src="js/graficos.js"></script>
+  <script src="js/juego.js"></script>
+</body>
+</html>
