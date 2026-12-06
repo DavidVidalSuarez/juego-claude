@@ -16,6 +16,7 @@ Eres **Nela, la farera** de una pequeña isla. Cada noche, las criaturas del abi
 
 - Pierdes si la farera se queda sin vida **o** si las medusas apagan el faro.
 - El récord (mejor tiempo aguantado) y el número de amaneceres se guardan en el navegador.
+- En el inicio y en la pausa puedes activar o quitar por separado la **música** y los **efectos de sonido**, y activar **menos destellos y temblores** (se activa solo si el móvil o el ordenador tiene puesta la opción de reducir movimiento).
 
 ### Criaturas
 
@@ -39,7 +40,7 @@ python3 -m http.server 8000
 
 y abre `http://localhost:8000`.
 
-**Truco para grabar el vídeo:** añade `?saltar=285` a la dirección (por ejemplo `http://localhost:8000/?saltar=285`) para empezar en el minuto 4:45, con mejoras ya elegidas, y llegar enseguida al jefe final.
+**Truco para grabar el vídeo:** añade `?saltar=285` a la dirección (por ejemplo `http://localhost:8000/?saltar=285`) para empezar en el minuto 4:45, con mejoras ya elegidas, y llegar enseguida al jefe final. Estas partidas de demostración no cuentan para el récord.
 
 ## Publicarlo gratis con GitHub Pages
 

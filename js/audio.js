@@ -3,8 +3,13 @@
 // No se descarga ningún archivo de audio.
 window.Sonido = (() => {
   let ac = null, maestro, busMusica, busEfectos, busAmbiente, ruidoBuf;
-  let silenciado = false;
-  try { silenciado = localStorage.getItem('ultimoFaro.silencio') === '1'; } catch (e) { /* sin almacenamiento */ }
+  let silenciado = false, musicaOn = true, efectosOn = true, atenuada = false;
+  try {
+    silenciado = localStorage.getItem('ultimoFaro.silencio') === '1';
+    musicaOn = localStorage.getItem('ultimoFaro.musica') !== '0';
+    efectosOn = localStorage.getItem('ultimoFaro.efectos') !== '0';
+  } catch (e) { /* sin almacenamiento */ }
+  function guardar(clave, si) { try { localStorage.setItem(clave, si ? '1' : '0'); } catch (e) { /* nada */ } }
   const ultimos = {};
   const VOL_MUSICA = 0.3;
 
@@ -20,16 +25,16 @@ window.Sonido = (() => {
       const comp = ac.createDynamicsCompressor();
       comp.threshold.value = -16; comp.ratio.value = 4; comp.attack.value = 0.004; comp.release.value = 0.2;
       maestro.connect(comp); comp.connect(ac.destination);
-      busMusica = ac.createGain(); busMusica.gain.value = VOL_MUSICA; busMusica.connect(maestro);
-      busEfectos = ac.createGain(); busEfectos.gain.value = 0.55; busEfectos.connect(maestro);
-      busAmbiente = ac.createGain(); busAmbiente.gain.value = 0.5; busAmbiente.connect(maestro);
+      busMusica = ac.createGain(); busMusica.gain.value = musicaOn ? VOL_MUSICA : 0; busMusica.connect(maestro);
+      busEfectos = ac.createGain(); busEfectos.gain.value = efectosOn ? 0.55 : 0; busEfectos.connect(maestro);
+      busAmbiente = ac.createGain(); busAmbiente.gain.value = musicaOn ? 0.5 : 0; busAmbiente.connect(maestro);
       ruidoBuf = ac.createBuffer(1, ac.sampleRate * 2, ac.sampleRate);
       const d = ruidoBuf.getChannelData(0);
       for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
       olas();
       if (mus.pendiente !== undefined) { const m = mus.pendiente; mus.pendiente = undefined; musica(m); }
     }
-    if (ac.state === 'suspended') ac.resume();
+    if (ac.state !== 'running' && !enSegundoPlano) ac.resume();
   }
 
   function puede(nombre, ms) {
@@ -236,21 +241,37 @@ window.Sonido = (() => {
     if (!modo && mus.timer) { clearInterval(mus.timer); mus.timer = null; }
   }
 
-  function atenuarMusica(si) {
+  function aplicarVolumenes() {
     if (!ac) return;
-    busMusica.gain.setTargetAtTime(si ? VOL_MUSICA * 0.35 : VOL_MUSICA, ac.currentTime, 0.1);
+    const t = ac.currentTime;
+    busMusica.gain.setTargetAtTime(musicaOn ? (atenuada ? VOL_MUSICA * 0.35 : VOL_MUSICA) : 0, t, 0.1);
+    busAmbiente.gain.setTargetAtTime(musicaOn ? 0.5 : 0, t, 0.1);
+    busEfectos.gain.setTargetAtTime(efectosOn ? 0.55 : 0, t, 0.05);
+  }
+  function atenuarMusica(si) { atenuada = si; aplicarVolumenes(); }
+  function alternarMusica() { musicaOn = !musicaOn; guardar('ultimoFaro.musica', musicaOn); aplicarVolumenes(); return musicaOn; }
+  function alternarEfectos() { efectosOn = !efectosOn; guardar('ultimoFaro.efectos', efectosOn); aplicarVolumenes(); return efectosOn; }
+
+  // Al salir de la pestaña o de la aplicación, el audio se detiene del todo
+  let enSegundoPlano = false;
+  function segundoPlano(si) {
+    enSegundoPlano = si;
+    if (!ac) return;
+    if (si) ac.suspend(); else ac.resume();
   }
 
   function alternarSilencio() {
     silenciado = !silenciado;
-    try { localStorage.setItem('ultimoFaro.silencio', silenciado ? '1' : '0'); } catch (e) { /* nada */ }
+    guardar('ultimoFaro.silencio', silenciado);
     if (ac) maestro.gain.setTargetAtTime(silenciado ? 0 : 0.9, ac.currentTime, 0.03);
     return silenciado;
   }
 
   return {
-    iniciar, musica, atenuarMusica, alternarSilencio,
+    iniciar, musica, atenuarMusica, alternarSilencio, alternarMusica, alternarEfectos, segundoPlano,
     estaSilenciado: () => silenciado,
+    musicaActiva: () => musicaOn,
+    efectosActivos: () => efectosOn,
     intensidad: (n) => { mus.intensidad = n; },
     ...E
   };

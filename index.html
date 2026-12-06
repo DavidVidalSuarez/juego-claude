@@ -24,10 +24,10 @@
   </div>
 
   <!-- Pantalla de inicio -->
-  <section id="pantalla-inicio" class="pantalla visible">
+  <section id="pantalla-inicio" class="pantalla visible" role="dialog" aria-modal="true" aria-labelledby="titulo-inicio">
     <div class="caja caja-inicio">
       <p class="antetitulo">Una noche más en la isla</p>
-      <h1>El Último Faro</h1>
+      <h1 id="titulo-inicio">El Último Faro</h1>
       <p class="historia">Cada noche, las criaturas del abismo salen del mar para apagar el último faro de la costa. Eres <strong>Nela, la farera</strong>: mantén la luz encendida y aguanta hasta el amanecer.</p>
       <ul class="instrucciones">
         <li class="solo-teclado"><span class="tecla">WASD</span> o <span class="tecla">flechas</span> para moverte (en el móvil, arrastra el dedo).</li>
@@ -38,24 +38,34 @@
         <li>A los <strong>5 minutos</strong> emerge el Devorador de Luz. Derrótalo para ver amanecer.</li>
         <li class="solo-teclado"><span class="tecla">P</span> o <span class="tecla">Esc</span> pausa · <span class="tecla">M</span> silencia</li>
       </ul>
+      <div class="opciones" role="group" aria-label="Opciones">
+        <button type="button" class="opcion" data-opcion="musica" aria-pressed="true">Música</button>
+        <button type="button" class="opcion" data-opcion="efectos" aria-pressed="true">Efectos de sonido</button>
+        <button type="button" class="opcion" data-opcion="calma" aria-pressed="false">Menos destellos y temblores</button>
+      </div>
       <button id="btn-jugar" class="btn-principal">Encender el faro</button>
       <p class="record">Récord: <strong id="record-inicio">—</strong></p>
     </div>
   </section>
 
   <!-- Pausa -->
-  <section id="pantalla-pausa" class="pantalla">
+  <section id="pantalla-pausa" class="pantalla" role="dialog" aria-modal="true" aria-labelledby="titulo-pausa">
     <div class="caja">
-      <h2>Pausa</h2>
+      <h2 id="titulo-pausa">Pausa</h2>
       <p class="sub">El mar espera. Tómate tu tiempo.</p>
       <div id="equipo" class="equipo"></div>
+      <div class="opciones" role="group" aria-label="Opciones">
+        <button type="button" class="opcion" data-opcion="musica" aria-pressed="true">Música</button>
+        <button type="button" class="opcion" data-opcion="efectos" aria-pressed="true">Efectos de sonido</button>
+        <button type="button" class="opcion" data-opcion="calma" aria-pressed="false">Menos destellos y temblores</button>
+      </div>
       <button id="btn-continuar" class="btn-principal">Continuar</button>
       <button id="btn-salir" class="btn-secundario">Abandonar la noche</button>
     </div>
   </section>
 
   <!-- Subida de nivel -->
-  <section id="pantalla-mejora" class="pantalla">
+  <section id="pantalla-mejora" class="pantalla" role="dialog" aria-modal="true" aria-labelledby="titulo-mejora">
     <div class="caja caja-mejora">
       <h2 id="titulo-mejora">¡Nivel 2!</h2>
       <p class="sub">Elige una mejora</p>
@@ -64,7 +74,7 @@
   </section>
 
   <!-- Final -->
-  <section id="pantalla-final" class="pantalla">
+  <section id="pantalla-final" class="pantalla" role="dialog" aria-modal="true" aria-labelledby="titulo-final">
     <div class="caja">
       <p class="antetitulo" id="antetitulo-final">Fin de la noche</p>
       <h2 id="titulo-final">El faro se ha apagado</h2>
@@ -76,10 +86,14 @@
         <div><span>Criaturas derrotadas</span><strong id="final-muertes">0</strong></div>
       </div>
       <p id="nuevo-record" class="nuevo-record oculto">¡Nuevo récord!</p>
+      <p id="aviso-demo" class="aviso-demo oculto">Partida de demostración: no cuenta para el récord.</p>
       <button id="btn-otra" class="btn-principal">Otra noche</button>
       <button id="btn-inicio" class="btn-secundario">Volver al inicio</button>
     </div>
   </section>
+
+  <!-- Avisos para lectores de pantalla -->
+  <div id="anuncios" class="solo-lector" aria-live="polite"></div>
 
   <script src="js/datos.js"></script>
   <script src="js/audio.js"></script>

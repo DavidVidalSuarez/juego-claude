@@ -67,9 +67,10 @@
 
   // ---------------- Pantalla y escala ----------------
   let W = 1, H = 1, cssW = 1, cssH = 1, dpr = 1, K = 1;
-  let margenArriba = 0;
+  let margenArriba = 0, margenIzq = 0, margenDcha = 0, margenAbajo = 0;
   const medidor = document.createElement('div');
-  medidor.style.cssText = 'position:fixed;top:0;left:0;height:env(safe-area-inset-top,0px);width:1px;pointer-events:none;visibility:hidden';
+  medidor.style.cssText = 'position:fixed;top:0;left:0;width:0;height:0;pointer-events:none;visibility:hidden;' +
+    'padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px)';
   document.body.appendChild(medidor);
 
   function redimensionar() {
@@ -83,10 +84,22 @@
     K = zoom * dpr;
     capaLuz.width = Math.ceil(cssW / 3); capaLuz.height = Math.ceil(cssH / 3);
     Gr.preparar(K);
-    margenArriba = medidor.getBoundingClientRect().height || 0;
+    const cs = getComputedStyle(medidor);
+    margenArriba = parseFloat(cs.paddingTop) || 0; margenDcha = parseFloat(cs.paddingRight) || 0;
+    margenAbajo = parseFloat(cs.paddingBottom) || 0; margenIzq = parseFloat(cs.paddingLeft) || 0;
   }
   let temporizadorRedim = null;
   window.addEventListener('resize', () => { clearTimeout(temporizadorRedim); temporizadorRedim = setTimeout(redimensionar, 120); });
+
+  // ---------------- Menos destellos y temblores ----------------
+  // Por defecto sigue la opción «reducir movimiento» del sistema; el jugador puede cambiarla.
+  const prefiereCalma = matchMedia('(prefers-reduced-motion: reduce)');
+  let calmaGuardada = null;
+  try { calmaGuardada = localStorage.getItem('ultimoFaro.calma'); } catch (e) { /* nada */ }
+  let calma = calmaGuardada === null ? prefiereCalma.matches : calmaGuardada === '1';
+  if (prefiereCalma.addEventListener) prefiereCalma.addEventListener('change', () => { if (calmaGuardada === null) { calma = prefiereCalma.matches; pintarOpciones(); } });
+  // Alterna entre dos estados a la frecuencia dada, salvo en modo calma
+  const parpadea = (frecuencia, t = tReal) => !calma && Math.floor(t * frecuencia) % 2 === 1;
 
   // ---------------- Estado ----------------
   let G = null;
@@ -111,6 +124,7 @@
     cam.x = 0; cam.y = 40;
     const saltar = parseFloat(parametros.get('saltar'));
     if (saltar > 0) {
+      G.demo = true; // las partidas de demostración no cuentan para el récord
       G.t = saltar;
       for (const ev of G.eventos) if (ev.t < saltar) ev.hecho = true;
       for (let i = 0; i < Math.floor(saltar / 14); i++) { const ops = generarOpciones(); aplicarMejora(ops[0]); G.nivel++; }
@@ -139,10 +153,28 @@
   }
 
   // ---------------- Efectos visuales ----------------
+  const reservaParticulas = [];
   function particula(x, y, vx, vy, vida, color, tam) {
     if (G.particulas.length >= MAX_PARTICULAS) return;
-    G.particulas.push({ x, y, vx, vy, vida, vidaMax: vida, color, tam });
+    const p = reservaParticulas.pop() || {};
+    p.x = x; p.y = y; p.vx = vx; p.vy = vy; p.vida = vida; p.vidaMax = vida; p.color = color; p.tam = tam;
+    G.particulas.push(p);
   }
+  // Quita de una lista los elementos que ya no sirven sin crear listas nuevas
+  function compactar(lista, sigue, reserva) {
+    let n = 0;
+    for (let i = 0; i < lista.length; i++) {
+      const x = lista[i];
+      if (sigue(x)) lista[n++] = x; else if (reserva && reserva.length < 500) reserva.push(x);
+    }
+    lista.length = n;
+  }
+  const conVida = (x) => x.vida > 0;
+  const noMuerto = (e) => !e.muerto;
+  const cristalVivo = (c) => c.valor > 0;
+  const objetoVivo = (o) => o.t >= 0 && o.t < 40;
+  const ondaViva = (o) => o.t < 0.55;
+  const textoVivo = (t) => t.t > 0;
   function estallido(x, y, color, n, fuerza = 120) {
     for (let i = 0; i < n; i++) {
       const a = Math.random() * TAU, v = rnd(0.3, 1) * fuerza;
@@ -156,7 +188,9 @@
     }
   }
   function texto(x, y, txt, color) { if (G.textos.length < 30) G.textos.push({ x, y, txt, color, t: 1.2 }); }
-  function banner(titulo, sub = '', dur = 3) { G.banner = { titulo, sub, t: dur, dur }; }
+  function banner(titulo, sub = '', dur = 3) { G.banner = { titulo, sub, t: dur, dur }; anunciar(titulo + (sub ? '. ' + sub : '')); }
+  // Lo lee en voz alta un lector de pantalla, si se usa
+  function anunciar(txt) { const a = $('anuncios'); a.textContent = ''; setTimeout(() => { a.textContent = txt; }, 50); }
 
   // ---------------- Criaturas ----------------
   const multVida = () => 1 + G.t / 130;
@@ -413,7 +447,7 @@
   function abrirMejora() {
     G.estado = 'mejora';
     G.pendientes--;
-    joy = null; teclas.clear();
+    joy = null;
     opcionesActuales = generarOpciones();
     $('titulo-mejora').textContent = '¡Nivel ' + (G.nivel - G.pendientes) + '!';
     const cont = $('cartas');
@@ -442,7 +476,11 @@
     });
     cont.classList.add('bloqueadas');
     mejoraAbierta = performance.now();
-    setTimeout(() => cont.classList.remove('bloqueadas'), 350);
+    setTimeout(() => {
+      cont.classList.remove('bloqueadas');
+      const primera = cont.querySelector('.carta');
+      if (primera && G && G.estado === 'mejora') primera.focus({ preventScroll: true });
+    }, 350);
     mostrar('pantalla-mejora');
     Snd.nivel();
     Snd.atenuarMusica(true);
@@ -515,14 +553,15 @@
     }
     // Gaviotas
     nv = G.armas.gaviotas;
-    G.gaviotasPos.length = 0;
     if (nv) {
       const i = nv - 1, n = A.gaviotas.n[i], rad = A.gaviotas.radio[i];
       G.gaviotasAng += A.gaviotas.vel[i] * dt;
+      G.gaviotasPos.length = n;
       for (let k = 0; k < n; k++) {
         const a = G.gaviotasAng + (k / n) * TAU;
         const gx = j.x + Math.cos(a) * rad, gy = j.y - 6 + Math.sin(a) * rad * 0.85;
-        G.gaviotasPos.push({ x: gx, y: gy, a });
+        const gv = G.gaviotasPos[k] || (G.gaviotasPos[k] = {});
+        gv.x = gx; gv.y = gy; gv.a = a;
         for (const e of vecinos(gx, gy, 14)) {
           if (e.muerto || e.emerge > 0.2 || e.golpeG > G.t) continue;
           const dx = e.x - gx, dy = e.y - gy, rr = e.r + 10;
@@ -601,7 +640,7 @@
     const c = e.code;
     if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(c)) e.preventDefault();
     Snd.iniciar();
-    if (G && G.estado === 'jugando') teclas.add(c);
+    teclas.add(c);
     if (e.repeat) return;
     if (c === 'KeyM') alternarSonido();
     else if (c === 'KeyP' || c === 'Escape') {
@@ -614,7 +653,10 @@
   });
   window.addEventListener('keyup', (e) => teclas.delete(e.code));
   window.addEventListener('blur', () => { teclas.clear(); joy = null; if (G && G.estado === 'jugando') pausar(); });
-  document.addEventListener('visibilitychange', () => { if (document.hidden && G && G.estado === 'jugando') pausar(); });
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden && G && G.estado === 'jugando') pausar();
+    Snd.segundoPlano(document.hidden);
+  });
 
   lienzo.addEventListener('pointerdown', (e) => {
     Snd.iniciar();
@@ -632,13 +674,20 @@
   const soltar = (e) => { if (joy && e.pointerId === joy.id) joy = null; };
   lienzo.addEventListener('pointerup', soltar);
   lienzo.addEventListener('pointercancel', soltar);
-  document.addEventListener('pointerdown', () => { Snd.iniciar(); if (!G || G.estado === 'inicio') Snd.musica('menu'); }, { once: true });
+  function primerGesto() {
+    document.removeEventListener('pointerdown', primerGesto);
+    document.removeEventListener('keydown', primerGesto);
+    Snd.iniciar();
+    if (!G) Snd.musica('menu');
+  }
+  document.addEventListener('pointerdown', primerGesto);
+  document.addEventListener('keydown', primerGesto);
   lienzo.addEventListener('contextmenu', (e) => e.preventDefault());
 
   // ---------------- Actualización ----------------
   function actualizar(dt) {
     const j = G.jugador;
-    G.t += dt;
+    if (!G.fin) G.t += dt; // el tiempo aguantado no cuenta la animación final
 
     // Final en curso
     if (G.fin) {
@@ -689,7 +738,7 @@
         }
       }
     }
-    G.proy = G.proy.filter((p) => p.vida > 0);
+    compactar(G.proy, conVida);
 
     // Criaturas
     let drenando = false, nMed = 0;
@@ -740,7 +789,7 @@
         if (dx * dx + dy * dy < rr * rr) danarJugadora(e.d.dano);
       }
     }
-    G.enemigos = G.enemigos.filter((e) => !e.muerto);
+    compactar(G.enemigos, noMuerto);
     G.nMedusas = nMed;
 
     // Faro
@@ -756,7 +805,7 @@
       const dx = j.x - p.x, dy = j.y - p.y, rr = p.r + j.r - 2;
       if (dx * dx + dy * dy < rr * rr) { danarJugadora(12); p.vida = 0; estallido(p.x, p.y, '#b04cff', 6, 80); }
     }
-    G.proyE = G.proyE.filter((p) => p.vida > 0);
+    compactar(G.proyE, conVida);
 
     // Cristales
     if (G.comboT > 0) { G.comboT -= dt; if (G.comboT <= 0) G.combo = 0; }
@@ -775,7 +824,7 @@
         }
       }
     }
-    G.cristales = G.cristales.filter((c) => c.valor > 0);
+    compactar(G.cristales, cristalVivo);
 
     // Objetos
     for (const o of G.objetos) {
@@ -788,16 +837,16 @@
         else { for (const c of G.cristales) c.atraido = true; texto(j.x, j.y - 30, '¡Todos los cristales!', '#8fe3ff'); }
       }
     }
-    G.objetos = G.objetos.filter((o) => o.t >= 0 && o.t < 40);
+    compactar(G.objetos, objetoVivo);
 
     // Ondas, partículas y textos
     for (const o of G.ondas) { o.t += dt; o.r = 10 + (o.rMax - 10) * Math.min(1, o.t / 0.35); }
-    G.ondas = G.ondas.filter((o) => o.t < 0.55);
+    compactar(G.ondas, ondaViva);
     const fr = Math.exp(-3 * dt);
     for (const p of G.particulas) { p.x += p.vx * dt; p.y += p.vy * dt; p.vx *= fr; p.vy *= fr; p.vida -= dt; }
-    G.particulas = G.particulas.filter((p) => p.vida > 0);
+    compactar(G.particulas, conVida, reservaParticulas);
     for (const t of G.textos) { t.t -= dt; t.y -= 30 * dt; }
-    G.textos = G.textos.filter((t) => t.t > 0);
+    compactar(G.textos, textoVivo);
     if (G.banner) { G.banner.t -= dt; if (G.banner.t <= 0) G.banner = null; }
 
     if (G.pendientes > 0 && !G.fin && G.estado === 'jugando') abrirMejora();
@@ -824,7 +873,7 @@
     const objetivoX = j ? j.x : (cssW >= 1000 ? -(cssW * 0.3) * dpr / K : 0), objetivoY = j ? j.y : -20;
     const s = Math.min(1, dt * 7);
     cam.x += (objetivoX - cam.x) * s; cam.y += (objetivoY - cam.y) * s;
-    const tb = G ? G.temblor : 0;
+    const tb = G && !calma ? G.temblor : 0;
     camX = cam.x + (Math.random() - 0.5) * tb * 12;
     camY = cam.y + (Math.random() - 0.5) * tb * 12;
     const luzF = faro.luz / faro.luzMax;
@@ -881,7 +930,7 @@
     if (G) {
       for (const o of G.objetos) {
         if (!visible(o.x, o.y, 30)) continue;
-        if (o.t > 34 && Math.floor(o.t * 8) % 2) continue;
+        if (o.t > 34 && (calma ? o.t % 1 > 0.5 : Math.floor(o.t * 8) % 2)) continue;
         sprite(S[o.tipo], o.x, o.y - 4 - Math.sin(tReal * 4 + o.x) * 2);
       }
       // Ondas de la campana
@@ -902,7 +951,7 @@
       // Aviso de embestida del jefe
       const jf = G.jefe;
       if (jf && jf.at && jf.at.estado === 'aviso') {
-        const a = 0.25 + 0.25 * Math.sin(tReal * 30);
+        const a = calma ? 0.35 : 0.25 + 0.25 * Math.sin(tReal * 30);
         ctx.strokeStyle = `rgba(255,60,80,${a})`; ctx.lineWidth = jf.r * 1.6;
         ctx.beginPath(); ctx.moveTo(jf.x, jf.y); ctx.lineTo(jf.x + jf.at.dx * 420, jf.y + jf.at.dy * 420); ctx.stroke();
       }
@@ -1013,8 +1062,8 @@
       ctx.globalAlpha = a;
     }
     if (tipo === 'jefe') {
-      if (e.at && e.at.estado === 'aviso' && Math.floor(tReal * 14) % 2) {
-        ctx.globalAlpha = 0.5; sprite(S.jefeBlanco, e.x, y, e.mira); ctx.globalAlpha = 1;
+      if (e.at && e.at.estado === 'aviso' && (calma || parpadea(14))) {
+        ctx.globalAlpha = calma ? 0.3 : 0.5; sprite(S.jefeBlanco, e.x, y, e.mira); ctx.globalAlpha = 1;
       }
     } else if (e.vida < e.vidaMax && (tipo === 'bruto')) {
       mundo();
@@ -1030,7 +1079,7 @@
       const c = Gr.farera(ctx, 0, false, -1);
       return { x: 46 + c.lx, y: 52 + c.ly };
     }
-    if (j.invul > 0 && Math.floor(j.invul * 20) % 2) ctx.globalAlpha = 0.45;
+    if (j.invul > 0 && (calma || parpadea(20, j.invul))) ctx.globalAlpha = calma ? 0.7 : 0.45;
     ctx.setTransform(K, 0, 0, K, sx(j.x), sy(j.y + 13));
     const c = Gr.farera(ctx, j.paso, j.mov, j.mira);
     ctx.globalAlpha = 1;
@@ -1042,7 +1091,7 @@
     ctx.globalAlpha = detras ? 0.5 : 1;
     sprite(S.faro, 0, 0);
     mundo();
-    const parpadeo = G && G.faro.drenando ? 0.75 + 0.25 * Math.sin(tReal * 25) : 1;
+    const parpadeo = G && G.faro.drenando ? (calma ? 0.85 : 0.75 + 0.25 * Math.sin(tReal * 25)) : 1;
     const b = luzF * parpadeo;
     ctx.fillStyle = `rgb(${Math.round(60 + 195 * b)},${Math.round(54 + 186 * b)},${Math.round(40 + 136 * b)})`;
     ctx.fillRect(-11, -127, 22, 20);
@@ -1094,7 +1143,8 @@
         const e = G.jefe;
         agujero(e.x + e.mira * 60, e.y - 66, 90, 0.8);
       }
-      for (const p of G.proy) if (p.t === 'destello') agujero(p.x, p.y, 40, 0.6);
+      let nLuces = 0;
+      for (const p of G.proy) if (p.t === 'destello' && nLuces++ < 8) agujero(p.x, p.y, 40, 0.6);
     }
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.imageSmoothingEnabled = true;
@@ -1166,37 +1216,39 @@
     gx.addColorStop(0, '#3fc6ff'); gx.addColorStop(1, '#9af7ff');
     ctx.fillStyle = gx; ctx.fillRect(0, top, cssW * (G.xp / G.xpSig), 8);
 
-    const bw = Math.min(150, cssW * 0.32);
+    const L = margenIzq, anchoUtil = cssW - margenIzq - margenDcha;
+    const bw = Math.min(150, anchoUtil * 0.32);
     // Vida
-    const y1 = top + 26;
-    corazon(20, y1 + 1, 14, '#ff5a6e');
+    const y1 = top + 27;
+    corazon(L + 20, y1 + 1, 14, '#ff5a6e');
     const bajo = j.vida / j.vidaMax < 0.3;
-    barra(34, y1 - 6, bw, 12, j.vida / j.vidaMax, bajo && Math.floor(tReal * 4) % 2 ? '#ff9aa6' : '#e8405a');
-    textoHUD(Math.ceil(j.vida) + '/' + j.vidaMax, 34 + bw / 2, y1, '700 10px system-ui, sans-serif', '#fff', 'center', 2.5);
-    // Luz del faro
-    const y2 = y1 + 22;
-    const alerta = f.drenando && Math.floor(tReal * 5) % 2;
-    faroMini(20, y2, alerta ? '#ff6a5a' : '#ffd36a');
-    barra(34, y2 - 5, bw, 10, f.luz / f.luzMax, alerta ? '#ff6a5a' : '#ffc94d');
-    textoHUD('Nv. ' + G.nivel, 14, y2 + 22, '800 14px system-ui, sans-serif', '#9af7ff');
+    barra(L + 34, y1 - 7, bw, 14, j.vida / j.vidaMax, bajo && parpadea(4) ? '#ff9aa6' : '#e8405a');
+    textoHUD(Math.ceil(j.vida) + '/' + j.vidaMax, L + 34 + bw / 2, y1, '800 12px system-ui, sans-serif', '#fff', 'center', 3);
+    // Luz del faro (en modo calma, en rojo fijo mientras la apagan)
+    const y2 = y1 + 24;
+    const alerta = f.drenando && (calma || parpadea(5));
+    faroMini(L + 20, y2, alerta ? '#ff6a5a' : '#ffd36a');
+    barra(L + 34, y2 - 5, bw, 10, f.luz / f.luzMax, alerta ? '#ff6a5a' : '#ffc94d');
+    textoHUD('Nv. ' + G.nivel, L + 14, y2 + 23, '800 15px system-ui, sans-serif', '#9af7ff');
+    if (G.demo) textoHUD('Demostración', L + 14, y2 + 43, '700 12px system-ui, sans-serif', '#a9b3cc');
 
     // Tiempo y oleada
-    const cx = cssW / 2;
+    const cx = L + anchoUtil / 2;
     textoHUD(formatoTiempo(G.t), cx, top + 32, '700 27px Georgia, serif', '#fff4d6', 'center', 4);
-    textoHUD(G.jefeSalio ? 'Jefe final' : 'Oleada ' + G.oleada, cx, top + 54, '700 13px system-ui, sans-serif', G.jefeSalio ? '#d2a8ff' : '#a9b3cc', 'center');
+    textoHUD(G.jefeSalio ? 'Jefe final' : 'Oleada ' + G.oleada, cx, top + 54, '700 14px system-ui, sans-serif', G.jefeSalio ? '#d2a8ff' : '#a9b3cc', 'center');
     // Derrotados
-    textoHUD('Derrotados: ' + G.muertes, cssW - 14, top + 76, '700 13px system-ui, sans-serif', '#d4dbef', 'right');
+    textoHUD('Derrotados: ' + G.muertes, cssW - margenDcha - 14, top + 77, '700 14px system-ui, sans-serif', '#d4dbef', 'right');
 
     // Barra del jefe
     if (G.jefe && G.jefe.emerge <= 0) {
-      const e = G.jefe, w = Math.min(cssW - 40, 520), x = (cssW - w) / 2, y = cssH - 44;
-      textoHUD(e.d.nombre, cssW / 2, y - 14, '700 15px Georgia, serif', '#e6d4ff', 'center');
+      const e = G.jefe, w = Math.min(anchoUtil - 40, 520), x = cx - w / 2, y = cssH - margenAbajo - 44;
+      textoHUD(e.d.nombre, cx, y - 14, '700 15px Georgia, serif', '#e6d4ff', 'center');
       barra(x, y, w, 14, e.vida / e.vidaMax, e.at.furia ? '#ff4a8a' : '#9b6cff');
     }
 
     // Aviso del faro
     if (f.drenando && !G.fin) {
-      textoHUD('¡Las medusas apagan el faro!', cx, top + 96, '800 15px system-ui, sans-serif', Math.floor(tReal * 4) % 2 ? '#ff8a7a' : '#ffd36a', 'center');
+      textoHUD('¡Las medusas apagan el faro!', cx, top + 96, '800 15px system-ui, sans-serif', parpadea(4) ? '#ff8a7a' : '#ffd36a', 'center');
       const px = sx(0) / dpr, py = sy(-40) / dpr;
       if (px < 20 || px > cssW - 20 || py < 20 || py > cssH - 20) {
         const a = Math.atan2(py - cssH / 2, px - cssW / 2);
@@ -1214,8 +1266,8 @@
     // Pista inicial
     if (G.t < 7 && !G.fin) {
       ctx.globalAlpha = Math.min(1, (7 - G.t) / 1.5);
-      textoHUD(esTactil ? 'Arrastra el dedo para moverte' : 'Muévete con WASD o las flechas', cx, cssH - 60, '700 17px system-ui, sans-serif', '#fff4d6', 'center', 4);
-      textoHUD('Atacas tú sola: esquiva y recoge cristales', cx, cssH - 36, '600 14px system-ui, sans-serif', '#c9d2ea', 'center', 3);
+      textoHUD(esTactil ? 'Arrastra el dedo para moverte' : 'Muévete con WASD o las flechas', cx, cssH - margenAbajo - 60, '700 17px system-ui, sans-serif', '#fff4d6', 'center', 4);
+      textoHUD('Atacas tú sola: esquiva y recoge cristales', cx, cssH - margenAbajo - 36, '600 14px system-ui, sans-serif', '#c9d2ea', 'center', 3);
       ctx.globalAlpha = 1;
     }
 
@@ -1240,7 +1292,7 @@
     }
 
     // Destello rojo al recibir daño y viñeta de vida baja
-    const rojo = Math.max(G.flashDano > 0 ? G.flashDano : 0, bajo && !G.fin ? 0.12 + 0.08 * Math.sin(tReal * 5) : 0);
+    const rojo = Math.max(G.flashDano > 0 ? G.flashDano * (calma ? 0.35 : 1) : 0, bajo && !G.fin ? (calma ? 0.1 : 0.12 + 0.08 * Math.sin(tReal * 5)) : 0);
     if (rojo > 0) {
       const g = ctx.createRadialGradient(cx, cssH / 2, Math.min(cssW, cssH) * 0.3, cx, cssH / 2, Math.max(cssW, cssH) * 0.75);
       g.addColorStop(0, 'rgba(255,0,30,0)'); g.addColorStop(1, `rgba(255,0,30,${Math.min(0.6, rojo * 1.6)})`);
@@ -1283,7 +1335,7 @@
   function pausar() {
     if (!G || G.estado !== 'jugando' || G.fin) return;
     G.estado = 'pausa';
-    teclas.clear(); joy = null;
+    joy = null;
     const eq = $('equipo'); eq.innerHTML = '';
     for (const id in G.armas) { const s = document.createElement('span'); s.innerHTML = `${D.ARMAS[id].nombre} <b>${G.armas[id]}</b>`; eq.appendChild(s); }
     for (const id in G.pasivas) { const s = document.createElement('span'); s.innerHTML = `${D.PASIVAS[id].nombre} <b>${G.pasivas[id]}</b>`; eq.appendChild(s); }
@@ -1307,9 +1359,9 @@
     const motivo = G.fin.motivo, t = G.t;
     G.estado = 'final';
     const anterior = leerRecord();
-    const nuevo = t > anterior;
+    const nuevo = !G.demo && t > anterior;
     if (nuevo) guardar('ultimoFaro.record', t.toFixed(1));
-    if (motivo === 'victoria') guardar('ultimoFaro.victorias', leerVictorias() + 1);
+    if (motivo === 'victoria' && !G.demo) guardar('ultimoFaro.victorias', leerVictorias() + 1);
     const textos = {
       victoria: ['Victoria', '¡Ha amanecido!', 'El Devorador de Luz se hunde en el abismo y el sol asoma sobre el mar. El faro sigue en pie gracias a ti.'],
       faro: ['Fin de la noche', 'El faro se ha apagado', 'Las medusas apagaluces han ahogado la llama. La próxima vez, vigila la luz.'],
@@ -1320,10 +1372,11 @@
     $('texto-final').textContent = textos[2];
     $('pantalla-final').classList.toggle('victoria', motivo === 'victoria');
     $('final-tiempo').textContent = formatoTiempo(t);
-    $('final-record').textContent = formatoTiempo(Math.max(t, anterior));
+    $('final-record').textContent = formatoTiempo(nuevo ? t : anterior);
     $('final-nivel').textContent = G.nivel;
     $('final-muertes').textContent = G.muertes;
     $('nuevo-record').classList.toggle('oculto', !nuevo);
+    $('aviso-demo').classList.toggle('oculto', !G.demo);
     mostrar('pantalla-final');
     Snd.musica('menu');
   }
@@ -1342,6 +1395,29 @@
   $('btn-pausa').addEventListener('click', pausar);
   $('btn-sonido').addEventListener('click', alternarSonido);
   $('btn-sonido').classList.toggle('silenciado', Snd.estaSilenciado());
+
+  // Opciones (en el inicio y en la pausa)
+  function pintarOpciones() {
+    const estado = { musica: Snd.musicaActiva(), efectos: Snd.efectosActivos(), calma };
+    const nombres = { musica: 'Música', efectos: 'Efectos de sonido', calma: 'Menos destellos y temblores' };
+    for (const b of document.querySelectorAll('.opcion')) {
+      const id = b.dataset.opcion;
+      b.setAttribute('aria-pressed', String(estado[id]));
+      b.textContent = nombres[id] + ': ' + (estado[id] ? 'sí' : 'no');
+    }
+    document.body.classList.toggle('calma', calma);
+  }
+  for (const b of document.querySelectorAll('.opcion')) {
+    b.addEventListener('click', () => {
+      Snd.iniciar();
+      const id = b.dataset.opcion;
+      if (id === 'musica') Snd.alternarMusica();
+      else if (id === 'efectos') { if (Snd.alternarEfectos()) Snd.elegir(); }
+      else { calma = !calma; calmaGuardada = calma ? '1' : '0'; guardar('ultimoFaro.calma', calmaGuardada); }
+      pintarOpciones();
+    });
+  }
+  pintarOpciones();
 
   // ---------------- Bucle principal ----------------
   let ultimo = performance.now();

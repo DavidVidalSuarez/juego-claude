@@ -6,6 +6,8 @@
   --gris: #a9b3cc;
   --seguro-arriba: env(safe-area-inset-top, 0px);
   --seguro-dcha: env(safe-area-inset-right, 0px);
+  --seguro-izq: env(safe-area-inset-left, 0px);
+  --seguro-abajo: env(safe-area-inset-bottom, 0px);
 }
 
 * { box-sizing: border-box; }
@@ -68,7 +70,7 @@ html, body {
   display: none;
   align-items: center;
   justify-content: center;
-  padding: 16px;
+  padding: max(16px, var(--seguro-arriba)) max(16px, var(--seguro-dcha)) max(16px, var(--seguro-abajo)) max(16px, var(--seguro-izq));
   z-index: 10;
   background: radial-gradient(ellipse at center, rgba(6, 10, 28, .55), rgba(6, 10, 28, .9));
   overflow-y: auto;
@@ -206,7 +208,7 @@ h2 { font-size: clamp(28px, 6vw, 40px); }
 .carta canvas { width: 64px; height: 64px; }
 .carta .nombre { font-weight: 800; font-size: 16px; line-height: 1.2; }
 .carta .etiqueta {
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 800;
   letter-spacing: 1px;
   text-transform: uppercase;
@@ -217,7 +219,7 @@ h2 { font-size: clamp(28px, 6vw, 40px); }
 }
 .carta .etiqueta.nueva { background: var(--ambar); color: #2a1700; }
 .carta .desc { font-size: 14px; color: #d4dbef; line-height: 1.35; }
-.carta .num { font-size: 11px; color: var(--gris); margin-top: auto; }
+.carta .num { font-size: 12px; color: var(--gris); margin-top: auto; }
 .cartas.bloqueadas .carta { pointer-events: none; }
 
 @media (max-width: 640px) {
@@ -275,3 +277,59 @@ h2 { font-size: clamp(28px, 6vw, 40px); }
 }
 @keyframes latido { 50% { transform: scale(1.08); } }
 .victoria h2 { color: #ffe9b0; }
+
+/* ---------- Opciones ---------- */
+.opciones {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  justify-content: center;
+  margin: 0 0 6px;
+}
+.opcion {
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  padding: 8px 12px;
+  min-height: 40px;
+  border-radius: 99px;
+  border: 1px solid rgba(244, 236, 216, .3);
+  background: transparent;
+  color: var(--gris);
+  cursor: pointer;
+}
+.opcion[aria-pressed="true"] { color: #2a1700; background: var(--ambar); border-color: var(--ambar); }
+.opcion:focus-visible, .btn-principal:focus-visible, .btn-secundario:focus-visible, .btn-icono:focus-visible {
+  outline: 3px solid #fff;
+  outline-offset: 2px;
+}
+.aviso-demo { margin: 4px 0 6px; color: var(--gris); font-size: 14px; }
+
+/* Texto solo para lectores de pantalla */
+.solo-lector {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+/* Menos movimiento: sin animaciones en los menús */
+body.calma *, body.calma *::before, body.calma *::after {
+  animation: none !important;
+  transition: none !important;
+}
+
+/* Pantallas bajas (móvil en horizontal): cartas compactas para que quepan */
+@media (max-height: 520px) and (min-width: 641px) {
+  .caja { padding: 14px 16px; }
+  .caja-mejora h2 { font-size: 26px; margin-bottom: 2px; }
+  .caja-mejora .sub { margin-bottom: 8px; }
+  .carta { padding: 10px 10px 8px; gap: 4px; }
+  .carta canvas { width: 44px; height: 44px; }
+  .carta .texto { gap: 3px; }
+  .carta .nombre { font-size: 15px; }
+  .carta .desc { font-size: 13px; }
+  .carta .num { display: none; }
+}
